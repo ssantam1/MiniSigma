@@ -174,7 +174,7 @@ class BlackjackView(discord.ui.View):
         self.embed.set_field_at(1, name="Player's Hand:", value=f"```{self.playerHand}```", inline=False)
 
     async def send(self, interaction: discord.Interaction):
-        if self.dealerHand.is_blackjack():
+        if self.dealerHand.is_blackjack() or self.playerHand.is_blackjack():
             await self.endGame(interaction)
         else:
             await interaction.response.send_message(embed=self.embed, view=self)
