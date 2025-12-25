@@ -38,9 +38,19 @@ class Debug(commands.Cog):
 
         await interaction.response.send_message(embed=embed)
 
-    @commands.command()
-    async def show_icon(self, interaction: discord.Interaction):
+    @app_commands.command(name="server_icon", description="Displays the server's icon")
+    @app_commands.guild_only()
+    async def server_icon(self, interaction: discord.Interaction):
         '''Replies with a higher-res image of the server's icon'''
+
+        if interaction.guild is None:
+            await interaction.response.send_message("This command can only be used in a server!")
+            return
+        
+        if interaction.guild.icon is None:
+            await interaction.response.send_message("This server does not have an icon!")
+            return
+
         icon_url = str(interaction.guild.icon.url)
 
         embed = discord.Embed(url="https://cdn.discordapp.com/", color=EMBED_COLOR)
