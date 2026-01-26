@@ -14,6 +14,10 @@ class RoleButton(discord.ui.Button):
 
     async def callback(self, interaction: discord.Interaction):
         member = interaction.user
+        if not isinstance(member, discord.Member):
+            await interaction.response.send_message("This interaction can only be used in a server.", ephemeral=True)
+            return
+
         if self.role in member.roles:
             await member.remove_roles(self.role)
             logger.info(f"Removed {self.role.name} role from {member.name}.")
@@ -43,17 +47,11 @@ class RoleCog(commands.Cog):
     @app_commands.describe(role="The role that the button gives to users")
     @app_commands.guild_only()
     async def rolebutton(self, interaction: discord.Interaction, role: discord.Role):
-        # Check if the interaction is in a guild (server) context
-        if not interaction.guild:
-            await interaction.response.send_message(
-                "This command can only be used in a server.",
-                ephemeral=True
-            )
+        member = interaction.user
+        if not isinstance(member, discord.Member) or interaction.guild is None:
+            await interaction.response.send_message("This command can only be used in a server.", ephemeral=True)
             return
 
-        # We can now safely access the user as a member of the guild
-        member: discord.Member = interaction.user
-        
         # Check if the user has the required permissions
         if not member.guild_permissions.manage_roles:
             await interaction.response.send_message(
