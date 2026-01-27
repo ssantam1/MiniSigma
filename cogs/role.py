@@ -6,6 +6,50 @@ import logging
 
 logger = logging.getLogger("client.role")
 
+class RoleDropdown(discord.ui.Select):
+    def __init__(self, roles: list[discord.Role]):
+        super().__init__(placeholder="Select a role...", min_values=0, max_values=len(roles))
+        for role in roles:
+            self.add_option(
+                label=role.name,
+                value=str(role.id),
+                description=f"Select to toggle the {role.name} role",
+                emoji="🎭"
+            )
+
+    async def resolve_roles(self, guild: discord.Guild, role_ids: list[str]) -> list[discord.Role]:
+        roles = []
+        for role_id in role_ids:
+            role = guild.get_role(int(role_id))
+            if role is None:
+                continue
+            roles.append(role)
+
+        return roles
+
+    async def callback(self, interaction: discord.Interaction):
+        member = interaction.user
+        if not isinstance(member, discord.Member) or interaction.guild is None:
+            await interaction.response.send_message("This interaction can only be used in a server.", ephemeral=True)
+            return
+        
+        selected_role_ids = self.values
+        available_role_ids = [option.value for option in self.options]
+        current_role_ids = [str(role.id) for role in member.roles if str(role.id) in available_role_ids]
+    
+        roles_to_add = await self.resolve_roles(interaction.guild, selected_role_ids)
+        roles_to_remove = await self.resolve_roles(interaction.guild, [role_id for role_id in current_role_ids if role_id not in selected_role_ids])
+
+        if roles_to_add:
+            await member.add_roles(*roles_to_add)
+            logger.info(f"Added roles {[role.name for role in roles_to_add]} to {member.name}.")
+        
+        if roles_to_remove:
+            await member.remove_roles(*roles_to_remove)
+            logger.info(f"Removed roles {[role.name for role in roles_to_remove]} from {member.name}.")
+
+        await interaction.response.send_message("Your roles have been updated.", ephemeral=True)
+
 class RoleButton(discord.ui.Button):
     def __init__(self, role: discord.Role):
         super().__init__(label=role.name, style=discord.ButtonStyle.primary)
@@ -83,6 +127,33 @@ class RoleCog(commands.Cog):
         # Send the message with the button
         await interaction.response.send_message(
             f"Click the button to get the {role.mention} role:",
+            view=view
+        )
+
+    @app_commands.command(name="roledropdown", description="Creates a dropdown for users to select roles")
+    @app_commands.describe(roles="The roles that the dropdown will offer to users")
+    @app_commands.guild_only()
+    async def roledropdown(self, interaction: discord.Interaction, roles: discord.Role):
+        member = interaction.user
+        if not isinstance(member, discord.Member) or interaction.guild is None:
+            await interaction.response.send_message("This command can only be used in a server.", ephemeral=True)
+            return
+
+        # Check if the user has the required permissions
+        if not member.guild_permissions.manage_roles:
+            await interaction.response.send_message(
+                "You do not have permission to create role dropdowns.",
+                ephemeral=True
+            )
+            return
+
+        # Create view with our dropdown
+        view = discord.ui.View(timeout=None)
+        view.add_item(RoleDropdown([roles]))
+
+        # Send the message with the dropdown
+        await interaction.response.send_message(
+            "Select roles from the dropdown below:",
             view=view
         )
 
